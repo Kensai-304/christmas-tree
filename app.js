@@ -286,8 +286,11 @@ window.addEventListener("resize", () => {
   if (els.dedicationEditor.classList.contains("is-open")) fitName(els.dedicationPreviewName, els.dedicationInput.value);
 });
 
-// 初始化：读取本地保存的题字
+// 初始化题字：链接参数 ?to=名字 优先（换设备、发给别人也能对上），其次本地保存
+const urlParams = new URLSearchParams(location.search);
 (() => {
+  const fromUrl = (urlParams.get("to") || "").trim();
+  if (fromUrl) { applyDedication(fromUrl); return; }
   let saved = "亲爱的";
   try { saved = localStorage.getItem(DEDICATION_KEY) ?? "亲爱的"; } catch (e) { /* 忽略 */ }
   applyDedication(saved);
@@ -1227,6 +1230,29 @@ async function loadLocalPhotos() {
   }
 }
 
+// 链接里带的照片：?photos=图1|图2|图3（图片放哪都行，只要能直接打开）
+let urlPhotosLoaded = false;
+function loadUrlPhotos() {
+  if (urlPhotosLoaded) return;
+  urlPhotosLoaded = true;
+  const raw = urlParams.get("photos");
+  if (!raw) return;
+  const urls = raw.split(/[|;,]+/).map((s) => s.trim()).filter(Boolean);
+  if (!urls.length) return;
+  const presetCaption = (urlParams.get("caption") || "").trim();
+  urls.forEach((url, i) => {
+    let name = presetCaption;
+    if (!name) {
+      try {
+        name = decodeURIComponent((url.split("/").pop() || "").split("?")[0].replace(/\.[^.]+$/, ""));
+      } catch (e) { name = ""; }
+    }
+    if (!name) name = `回忆 ${String(i + 1).padStart(2, "0")}`;
+    addPhoto(url, name.slice(0, 12));
+  });
+  setTimeout(() => showToast(`从链接挂上 ${urls.length} 张照片 ✦`, 2800), 700);
+}
+
 /* ---- 首次进入引导卡：让新用户一眼学会核心手势 + 找到净屏观赏入口 ---- */
 const WELCOME_SEEN_KEY = "xmas-welcome-seen-v1";
 let welcomeTimer = null;
@@ -1253,6 +1279,7 @@ function enterExperience(withCamera) {
   hideIntro();
   bootScene();
   loadLocalPhotos();          // 根目录图片自动上树（无需手动删默认图/上传）
+  loadUrlPhotos();            // 链接里 ?photos= 带的照片
   root.classList.toggle("is-live", withCamera);
   els.cameraPanel.classList.toggle("is-visible", withCamera);
   els.cameraPanel.classList.toggle("is-collapsed", !withCamera);
