@@ -13,7 +13,7 @@ console.log("✅ app.js loaded");
    口令写在源码里，会翻源码的人能看到。它挡的是「顺手点开链接的人」。
    给某个人加照片：把图放进 photos/<口令>/ 下，然后填进下面那条 photos 数组。
    ============================================================ */
-const GATE_KEY = "xmas-gate-v1";
+const GATE_KEY = "xmas-gate-v2";   // v2 起改用 sessionStorage：每次开页面都要重新输
 const ACCOUNTS = {
   // 日期形式的两个都收：512 和 5.12 都能进小鱼那棵
   "512": { label: "小鱼", photos: [] },
@@ -46,7 +46,10 @@ let activeAccount = null;
   if (!gate) return;
 
   let savedKey = null;
-  try { savedKey = localStorage.getItem(GATE_KEY); } catch (e) { /* 隐私模式忽略 */ }
+  try {
+    localStorage.removeItem("xmas-gate-v1");   // 清掉旧版记住的口令
+    savedKey = sessionStorage.getItem(GATE_KEY);
+  } catch (e) { /* 隐私模式忽略 */ }
   if (savedKey && ACCOUNTS[savedKey]) {
     activeAccount = ACCOUNTS[savedKey];
     gate.remove();
@@ -60,7 +63,7 @@ let activeAccount = null;
     const value = (input.value || "").trim().toLowerCase();
     const hit = ACCOUNTS[value];
     if (hit) {
-      try { localStorage.setItem(GATE_KEY, value); } catch (e) { /* 忽略 */ }
+      try { sessionStorage.setItem(GATE_KEY, value); } catch (e) { /* 忽略 */ }
       activeAccount = hit;
       gate.remove();
       applyDedication(hit.label);
