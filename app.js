@@ -1428,15 +1428,19 @@ function cameraDebugInfo() {
   };
 }
 
-// 出画面 2.5 秒后自检一次：全黑就直接告诉你，别对着黑框干等
+// 出画面 2.5 秒后自检一次，把亮度直接报到界面上，不用开控制台
 function scheduleCameraProbe() {
   setTimeout(async () => {
     const r = await probeCameraFrame();
-    if (r.ok && r.black) {
-      console.warn("摄像头画面全黑", r, cameraDebugInfo());
-      showToast("摄像头画面是全黑的：检查镜头是否被挡、或系统里的摄像头权限", 6500);
+    console.log("摄像头自检", r, cameraDebugInfo());
+    if (!r.ok) {
+      showToast("摄像头自检：" + r.reason, 5000);
+      return;
+    }
+    if (r.black || r.avg < 12) {
+      showToast("画面太暗（亮度 " + r.avg + "/255）· 开个灯，或让光照到手上", 7000);
     } else {
-      console.log("摄像头自检", r, cameraDebugInfo());
+      showToast("画面正常（亮度 " + r.avg + "/255）· 把手举进右下角小窗", 5500);
     }
   }, 2500);
 }
