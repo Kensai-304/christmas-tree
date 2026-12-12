@@ -15,14 +15,17 @@ console.log("✅ app.js loaded");
    ============================================================ */
 const GATE_KEY = "xmas-gate-v1";
 const ACCOUNTS = {
-  w8n2qe: { label: "媛媛", photos: [] },
-  k4m7pa: { label: "小鱼", photos: [] },
-  h9t3xs: { label: "小小鱼", photos: [] },
-  r6d2vf: { label: "亲爱的", photos: [] },
-  b5j8zc: { label: "张", photos: [] },
-  q2w9nl: { label: "正", photos: [] },
-  c7p4yt: { label: "浩", photos: [] },
-  s3g6hu: { label: "我", photos: [] },
+  // 日期形式的两个都收：512 和 5.12 都能进小鱼那棵
+  "512": { label: "小鱼", photos: [] },
+  "5.12": { label: "小鱼", photos: [] },
+  "723": { label: "小小鱼", photos: [] },
+  "7.23": { label: "小小鱼", photos: [] },
+  "520": { label: "媛媛", photos: [] },
+  "99": { label: "亲爱的", photos: [] },
+  "1314": { label: "张", photos: [] },
+  "1314520": { label: "正", photos: [] },
+  "5201314": { label: "浩", photos: [] },
+  "999": { label: "我", photos: [] },
 };
 let activeAccount = null;
 
