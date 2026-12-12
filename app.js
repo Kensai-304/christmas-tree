@@ -9,27 +9,47 @@ import { recognize, applyTakeover, updateTrainer, initTrainer, showTrainer, rese
 console.log("✅ app.js loaded");
 
 /* ============================================================
-   零、口令门
-   只挡「顺手点开链接的人」，不能替代真正的访问控制：
-   口令写在源码里，会翻源码的人一眼就能看到。
+   零、口令门 —— 一个口令对应一棵树
+   口令写在源码里，会翻源码的人能看到。它挡的是「顺手点开链接的人」。
+   给某个人加照片：把图放进 photos/<口令>/ 下，然后填进下面那条 photos 数组。
    ============================================================ */
-const GATE_PASSWORD = "1224";          // 想换口令，改这一行
 const GATE_KEY = "xmas-gate-v1";
+const ACCOUNTS = {
+  w8n2qe: { label: "媛媛", photos: [] },
+  k4m7pa: { label: "小鱼", photos: [] },
+  h9t3xs: { label: "小小鱼", photos: [] },
+  r6d2vf: { label: "亲爱的", photos: [] },
+  b5j8zc: { label: "张", photos: [] },
+  q2w9nl: { label: "正", photos: [] },
+  c7p4yt: { label: "浩", photos: [] },
+  s3g6hu: { label: "我", photos: [] },
+};
+let activeAccount = null;
+
 (() => {
   const gate = document.getElementById("gate");
   if (!gate) return;
-  let passed = false;
-  try { passed = localStorage.getItem(GATE_KEY) === "1"; } catch (e) { /* 隐私模式忽略 */ }
-  if (passed) { gate.remove(); return; }
+
+  let savedKey = null;
+  try { savedKey = localStorage.getItem(GATE_KEY); } catch (e) { /* 隐私模式忽略 */ }
+  if (savedKey && ACCOUNTS[savedKey]) {
+    activeAccount = ACCOUNTS[savedKey];
+    gate.remove();
+    return;
+  }
 
   const input = document.getElementById("gate-input");
   const btn = document.getElementById("gate-btn");
   const hint = document.getElementById("gate-hint");
   const submit = () => {
-    const value = (input.value || "").trim();
-    if (value === GATE_PASSWORD) {
-      try { localStorage.setItem(GATE_KEY, "1"); } catch (e) { /* 忽略 */ }
+    const value = (input.value || "").trim().toLowerCase();
+    const hit = ACCOUNTS[value];
+    if (hit) {
+      try { localStorage.setItem(GATE_KEY, value); } catch (e) { /* 忽略 */ }
+      activeAccount = hit;
       gate.remove();
+      applyDedication(hit.label);
+      loadAccountPhotos();
       return;
     }
     hint.textContent = value ? "口令不对，再想想" : "还没输呢";
@@ -319,9 +339,10 @@ window.addEventListener("resize", () => {
   if (els.dedicationEditor.classList.contains("is-open")) fitName(els.dedicationPreviewName, els.dedicationInput.value);
 });
 
-// 初始化题字：链接参数 ?to=名字 优先（换设备、发给别人也能对上），其次本地保存
+// 初始化题字：口令对应的名字优先，其次链接参数，最后本地保存
 const urlParams = new URLSearchParams(location.search);
 (() => {
+  if (activeAccount) { applyDedication(activeAccount.label); return; }
   const fromUrl = (urlParams.get("to") || "").trim();
   if (fromUrl) { applyDedication(fromUrl); return; }
   let saved = "亲爱的";
@@ -1263,6 +1284,20 @@ async function loadLocalPhotos() {
   }
 }
 
+// 口令对应的照片（配置里 photos 数组填图链即可）
+let accountPhotosLoaded = false;
+function loadAccountPhotos() {
+  if (accountPhotosLoaded || !activeAccount) return;
+  accountPhotosLoaded = true;
+  const list = Array.isArray(activeAccount.photos) ? activeAccount.photos : [];
+  if (!list.length) return;
+  list.forEach((url, i) => {
+    const caption = list.length > 1 ? `${activeAccount.label} ${i + 1}` : activeAccount.label;
+    addPhoto(url, caption);
+  });
+  setTimeout(() => showToast(`已挂上 ${list.length} 张回忆 ✦`, 2600), 600);
+}
+
 // 链接里带的照片：?photos=图1|图2|图3（图片放哪都行，只要能直接打开）
 let urlPhotosLoaded = false;
 function loadUrlPhotos() {
@@ -1313,6 +1348,7 @@ function enterExperience(withCamera) {
   bootScene();
   loadLocalPhotos();          // 根目录图片自动上树（无需手动删默认图/上传）
   loadUrlPhotos();            // 链接里 ?photos= 带的照片
+  loadAccountPhotos();        // 口令对应的照片
   root.classList.toggle("is-live", withCamera);
   els.cameraPanel.classList.toggle("is-visible", withCamera);
   els.cameraPanel.classList.toggle("is-collapsed", !withCamera);
