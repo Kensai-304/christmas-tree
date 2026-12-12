@@ -810,7 +810,10 @@ function updateHUD() {
 
   els.handCount.textContent = gesture.handCount + " / 2";
   els.cameraPanel.classList.toggle("is-tracking", gesture.handPresent);
-  els.videoPlaceholder.style.opacity = gesture.handPresent ? "0" : "1";
+  // 视频一开播就收起「等待画面」遮罩。原来要等检测到手才收，
+  // 结果人根本看不见自己的画面，也没法判断是没画面还是没认出手。
+  const videoLive = !!stream && els.webcam.readyState >= 2;
+  els.videoPlaceholder.style.opacity = videoLive ? "0" : "1";
 }
 
 /* ============================================================
