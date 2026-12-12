@@ -32,7 +32,13 @@ const ACCOUNTS = {
       "photos/723/05.jpg", "photos/723/06.jpg", "photos/723/07.jpg", "photos/723/08.jpg",
     ],
   },
-  "520": { label: "媛媛", photos: [] },
+  "520": {
+    label: "媛媛",
+    photos: [
+      "photos/520/01.jpg", "photos/520/02.jpg", "photos/520/03.jpg",
+      "photos/520/04.jpg", "photos/520/05.jpg",
+    ],
+  },
   "99": { label: "亲爱的", photos: [] },
   "1314": { label: "张", photos: [] },
   "1314520": { label: "正", photos: [] },
