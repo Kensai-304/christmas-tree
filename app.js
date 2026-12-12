@@ -916,10 +916,14 @@ function updateHUD() {
 
   els.handCount.textContent = gesture.handCount + " / 2";
   els.cameraPanel.classList.toggle("is-tracking", gesture.handPresent);
-  // 视频一开播就收起「等待画面」遮罩。原来要等检测到手才收，
-  // 结果人根本看不见自己的画面，也没法判断是没画面还是没认出手。
-  const videoLive = !!stream && els.webcam.readyState >= 2;
-  els.videoPlaceholder.style.opacity = videoLive ? "0" : "1";
+}
+
+/* 摄像头预览：只要视频出帧就把「等待画面」遮罩收掉，不依赖模型是否就绪 */
+function syncPreview() {
+  const v = els.webcam;
+  const live = !!stream && v.readyState >= 2;
+  if (live && !v.classList.contains("is-playing")) v.classList.add("is-playing");
+  els.videoPlaceholder.style.opacity = live ? "0" : "1";
 }
 
 /* ============================================================
@@ -1340,6 +1344,8 @@ function startLoop() {
 
   function frame(t) {
     requestAnimationFrame(frame);
+    // 画面预览跟模型无关：模型还在下载时也要能看到自己
+    syncPreview();
     if (!stream || !handLandmarker || els.webcam.readyState < 2) return;
     if (els.webcam.currentTime === lastVideoTime) return;
     lastVideoTime = els.webcam.currentTime;
