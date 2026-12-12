@@ -21,6 +21,19 @@
 <body>
 <noscript><div class="noscript">请开启 JavaScript 以点亮这棵树。</div></noscript>
 
+<!-- ============ 口令门 ============ -->
+<div class="gate" id="gate" role="dialog" aria-modal="true" aria-label="输入口令">
+  <div class="gate__card">
+    <div class="gate__star">✦</div>
+    <h2>这棵树上了锁</h2>
+    <p class="gate__copy">输入口令，才看得见里面的星光与照片</p>
+    <input class="gate__input" id="gate-input" type="text" inputmode="text" autocomplete="off"
+           spellcheck="false" placeholder="口令">
+    <button class="gate__btn" id="gate-btn">进去</button>
+    <div class="gate__hint" id="gate-hint"></div>
+  </div>
+</div>
+
 <main id="experience">
 
   <!-- ============ 3D 场景 / 特效层 ============ -->

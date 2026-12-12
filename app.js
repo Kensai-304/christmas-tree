@@ -8,6 +8,39 @@ import { recognize, applyTakeover, updateTrainer, initTrainer, showTrainer, rese
 
 console.log("✅ app.js loaded");
 
+/* ============================================================
+   零、口令门
+   只挡「顺手点开链接的人」，不能替代真正的访问控制：
+   口令写在源码里，会翻源码的人一眼就能看到。
+   ============================================================ */
+const GATE_PASSWORD = "1224";          // 想换口令，改这一行
+const GATE_KEY = "xmas-gate-v1";
+(() => {
+  const gate = document.getElementById("gate");
+  if (!gate) return;
+  let passed = false;
+  try { passed = localStorage.getItem(GATE_KEY) === "1"; } catch (e) { /* 隐私模式忽略 */ }
+  if (passed) { gate.remove(); return; }
+
+  const input = document.getElementById("gate-input");
+  const btn = document.getElementById("gate-btn");
+  const hint = document.getElementById("gate-hint");
+  const submit = () => {
+    const value = (input.value || "").trim();
+    if (value === GATE_PASSWORD) {
+      try { localStorage.setItem(GATE_KEY, "1"); } catch (e) { /* 忽略 */ }
+      gate.remove();
+      return;
+    }
+    hint.textContent = value ? "口令不对，再想想" : "还没输呢";
+    input.value = "";
+    input.focus();
+  };
+  btn.addEventListener("click", submit);
+  input.addEventListener("keydown", (e) => { if (e.key === "Enter") submit(); });
+  setTimeout(() => input.focus(), 150);
+})();
+
 /* --------------------- DOM --------------------- */
 const $ = (id) => document.getElementById(id);
 const root = $("experience");
