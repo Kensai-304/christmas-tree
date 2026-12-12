@@ -294,48 +294,154 @@ window.addEventListener("resize", () => {
 })();
 
 /* ============================================================
-   二、加载手部模型
+   二、加载手部模型（按需 + 带进度）
    ============================================================ */
 function setStatus(text, kind = "") {
   els.loadStatusText.textContent = text;
   els.loadStatus.classList.toggle("is-ready", kind === "ready");
   els.loadStatus.classList.toggle("is-error", kind === "error");
+  els.loadStatus.classList.remove("is-idle");
 }
 
-async function loadHandModel() {
-  setStatus("正在准备手势识别…");
-  const opts = (delegate) => ({
-    baseOptions: { modelAssetPath: "./hand_landmarker.task", delegate },
+/* ---- 下载进度条 ---- */
+const mpc = {
+  wrap: $("model-progress"),
+  pct: $("model-progress-pct"),
+  bar: $("model-progress-bar"),
+  hint: $("model-progress-hint"),
+};
+let mpcDone = 0;
+let mpcTotal = 0;
+
+function mpcPaint() {
+  const pct = mpcTotal ? Math.min(100, Math.round((mpcDone / mpcTotal) * 100)) : 0;
+  if (mpc.pct) mpc.pct.textContent = pct + "%";
+  if (mpc.bar) mpc.bar.style.width = pct + "%";
+}
+function mpcShow(hint) {
+  if (!mpc.wrap) return;
+  if (hint) mpc.hint.textContent = hint;
+  mpc.wrap.classList.add("is-visible");
+  mpcPaint();
+}
+function mpcHideLater(ms) {
+  setTimeout(() => mpc.wrap?.classList.remove("is-visible"), ms);
+}
+
+/* 下载并回报进度；fetch 会自动解 gzip，所以按解压后字节数累加 */
+async function grab(url) {
+  const res = await fetch(url, { cache: "force-cache" });
+  if (!res.ok) throw new Error(`${url} → ${res.status}`);
+  if (!res.body) {
+    const buf = await res.arrayBuffer();
+    mpcDone += buf.byteLength;
+    mpcPaint();
+    return buf;
+  }
+  const reader = res.body.getReader();
+  const chunks = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    chunks.push(value);
+    size += value.byteLength;
+    mpcDone += value.byteLength;
+    mpcPaint();
+  }
+  const out = new Uint8Array(size);
+  let off = 0;
+  for (const c of chunks) { out.set(c, off); off += c.byteLength; }
+  return out.buffer;
+}
+
+/* 和 MediaPipe 内部一样的 SIMD 探测，决定拉哪一份 wasm */
+function simdSupported() {
+  try {
+    return WebAssembly.validate(new Uint8Array([
+      0, 97, 115, 109, 1, 0, 0, 0, 1, 5, 1, 96, 0, 1, 123, 3, 2, 1, 0, 10, 10, 1, 8, 0, 65, 0,
+      253, 15, 253, 98, 11,
+    ]));
+  } catch (e) { return false; }
+}
+
+const WASM_DIR = "./vendor/mediapipe/wasm";
+const HAND_MODEL_URL = "./hand_landmarker.task";
+// 解压后的真实体积，用来算百分比
+const SIZE = { task: 7819105, wasmSimd: 9574032, wasmNosimd: 9448638, glue: 209715 };
+let modelLoadStarted = false;
+
+function handModelOpts(delegate, buffer) {
+  const baseOptions = buffer
+    ? { modelAssetBuffer: new Uint8Array(buffer), delegate }
+    : { modelAssetPath: HAND_MODEL_URL, delegate };
+  return {
+    baseOptions,
     numHands: 2,
     runningMode: "VIDEO",
     // 阈值调低：普通家用摄像头在室内灯光下很难过 0.55，低了才抓得到手
     minHandDetectionConfidence: 0.3,
     minHandPresenceConfidence: 0.3,
     minTrackingConfidence: 0.3,
-  });
+  };
+}
+
+async function loadHandModel() {
+  if (modelLoadStarted) return modelReady;
+  modelLoadStarted = true;
+
+  const simd = simdSupported();
+  const glue = simd ? "vision_wasm_internal.js" : "vision_wasm_nosimd_internal.js";
+  const bin = simd ? "vision_wasm_internal.wasm" : "vision_wasm_nosimd_internal.wasm";
+  mpcDone = 0;
+  mpcTotal = SIZE.task + SIZE.glue + (simd ? SIZE.wasmSimd : SIZE.wasmNosimd);
+
   try {
-    // 本地 WASM 目录；自动探测 SIMD 支持并加载对应文件
-    const vision = await FilesetResolver.forVisionTasks("./vendor/mediapipe/wasm");
+    setStatus("正在下载手势模型…");
+    mpcShow("正在下载手势模型，只下一次");
+
+    // 先把大文件拉进 HTTP 缓存（顺便拿到真实进度），MediaPipe 之后直接命中缓存
+    await grab(`${WASM_DIR}/${glue}`);
+    await grab(`${WASM_DIR}/${bin}`);
+    const modelBuf = await grab(HAND_MODEL_URL);
+
+    setStatus("正在初始化手势识别…");
+    if (mpc.hint) mpc.hint.textContent = "下载完成，正在初始化…";
+
+    const vision = await FilesetResolver.forVisionTasks(WASM_DIR);
     try {
-      handLandmarker = await HandLandmarker.createFromOptions(vision, opts("GPU"));
+      handLandmarker = await HandLandmarker.createFromOptions(vision, handModelOpts("GPU", modelBuf));
     } catch (e) {
       console.warn("GPU 推理不可用，回退 CPU", e);
       // GPU 失败后需要重新获取 wasm 文件集，否则 GPU 上下文可能已污染
-      const visionCpu = await FilesetResolver.forVisionTasks("./vendor/mediapipe/wasm");
-      handLandmarker = await HandLandmarker.createFromOptions(visionCpu, opts("CPU"));
+      const visionCpu = await FilesetResolver.forVisionTasks(WASM_DIR);
+      handLandmarker = await HandLandmarker.createFromOptions(visionCpu, handModelOpts("CPU", modelBuf));
     }
     modelOk = true;
-    setStatus("手势识别已就绪 · 点击开启摄像头", "ready");
+    setStatus("手势识别已就绪", "ready");
+    mpcDone = mpcTotal;
+    mpcPaint();
+    if (mpc.hint) mpc.hint.textContent = "手势已就绪 · 把手举到镜头前";
+    mpcHideLater(1800);
   } catch (err) {
     console.error("手势模型加载失败", err);
     modelOk = false;
-    setStatus("手势模型加载失败 · 请刷新重试或使用漫游模式", "error");
-    showToast("手势模型加载失败，请刷新页面重试", 4500);
+    modelLoadStarted = false;   // 允许再点一次重试
+    setStatus("手势模型加载失败 · 点摄像头可重试", "error");
+    if (mpc.wrap) {
+      mpc.hint.textContent = "下载失败，点右上角摄像头图标重试";
+      mpcHideLater(4500);
+    }
+    showToast("手势模型加载失败，检查网络后再点一次摄像头", 4500);
   } finally {
     modelResolve?.(modelOk);
   }
+  return modelReady;
 }
-loadHandModel();
+
+// 不再一进页面就偷偷下 17 MB：只有真的要用摄像头时才加载
+setStatus("点开摄像头后才会加载手势模型（约 17 MB，只下一次）");
+els.loadStatus.classList.add("is-idle");
 
 /* ============================================================
    三、手势分类
@@ -1153,18 +1259,6 @@ function enterExperience(withCamera) {
 async function startCamera() {
   if (stream) { enterExperience(true); startLoop(); return; }
 
-  // 模型未就绪时先等待，而不是静默无响应
-  if (!handLandmarker) {
-    els.startLabel.textContent = "模型加载中…";
-    setStatus("手势模型加载中，请稍候…");
-    const ok = await modelReady;
-    if (!ok || !handLandmarker) {
-      els.startLabel.textContent = "开启摄像头";
-      showToast("手势模型加载失败，请刷新页面重试", 4500);
-      return;
-    }
-  }
-
   els.startLabel.textContent = "正在开启…";
   try {
     stream = await navigator.mediaDevices.getUserMedia({
@@ -1180,7 +1274,10 @@ async function startCamera() {
     lastVideoTime = -1;
     enterExperience(true);
     startLoop();
-    showToast("摄像头已开启 · 试试握拳与张开 ✦", 3600);
+    // 摄像头先出画面，模型放后台慢慢下，下完自动接上
+    showToast(handLandmarker ? "摄像头已开启 · 试试握拳与张开 ✦" : "摄像头已开启 · 手势模型后台加载，就绪后自动生效 ✦", 4200);
+    setStatus(handLandmarker ? "手势识别已就绪" : "摄像头已就绪 · 手势模型下载中…", handLandmarker ? "ready" : "");
+    loadHandModel();
   } catch (e) {
     console.error(e);
     showToast("摄像头开启失败：" + (e.message || e.name), 4200);
