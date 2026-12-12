@@ -1278,6 +1278,7 @@ async function startCamera() {
     showToast(handLandmarker ? "摄像头已开启 · 试试握拳与张开 ✦" : "摄像头已开启 · 手势模型后台加载，就绪后自动生效 ✦", 4200);
     setStatus(handLandmarker ? "手势识别已就绪" : "摄像头已就绪 · 手势模型下载中…", handLandmarker ? "ready" : "");
     loadHandModel();
+    scheduleCameraProbe();
   } catch (e) {
     console.error(e);
     showToast("摄像头开启失败：" + (e.message || e.name), 4200);
@@ -1383,3 +1384,63 @@ document.addEventListener("keydown", (e) => {
 });
 
 console.log("✅ 全部交互已绑定");
+
+/* ============================================================
+   十一、摄像头自检（画面全黑 / 状态诊断）
+   ============================================================ */
+async function probeCameraFrame() {
+  const v = els.webcam;
+  if (!v || v.readyState < 2) return { ok: false, reason: "视频还没出帧" };
+  try {
+    const c = document.createElement("canvas");
+    c.width = 64;
+    c.height = 36;
+    const ctx = c.getContext("2d", { willReadFrequently: true });
+    ctx.drawImage(v, 0, 0, c.width, c.height);
+    const d = ctx.getImageData(0, 0, c.width, c.height).data;
+    let sum = 0;
+    let max = 0;
+    for (let i = 0; i < d.length; i += 4) {
+      const l = (d[i] + d[i + 1] + d[i + 2]) / 3;
+      sum += l;
+      if (l > max) max = l;
+    }
+    const avg = sum / (d.length / 4);
+    return { ok: true, avg: +avg.toFixed(2), max: Math.round(max), black: avg < 2 && max < 8 };
+  } catch (e) {
+    return { ok: false, reason: String((e && e.message) || e) };
+  }
+}
+
+function cameraDebugInfo() {
+  const v = els.webcam;
+  const track = stream && stream.getVideoTracks()[0];
+  return {
+    stream: !!stream,
+    modelReady: !!handLandmarker,
+    readyState: v ? v.readyState : null,
+    size: v ? v.videoWidth + "x" + v.videoHeight : null,
+    playingClass: v ? v.classList.contains("is-playing") : null,
+    opacity: v ? getComputedStyle(v).opacity : null,
+    trackState: track ? track.readyState : null,
+    label: track && track.label ? track.label : null,
+    settings: track && track.getSettings ? track.getSettings() : null,
+  };
+}
+
+// 出画面 2.5 秒后自检一次：全黑就直接告诉你，别对着黑框干等
+function scheduleCameraProbe() {
+  setTimeout(async () => {
+    const r = await probeCameraFrame();
+    if (r.ok && r.black) {
+      console.warn("摄像头画面全黑", r, cameraDebugInfo());
+      showToast("摄像头画面是全黑的：检查镜头是否被挡、或系统里的摄像头权限", 6500);
+    } else {
+      console.log("摄像头自检", r, cameraDebugInfo());
+    }
+  }, 2500);
+}
+
+// 留着给控制台手动查：__xmasDebug() 看状态，__xmasProbe() 量亮度
+window.__xmasDebug = cameraDebugInfo;
+window.__xmasProbe = probeCameraFrame;
