@@ -308,9 +308,10 @@ async function loadHandModel() {
     baseOptions: { modelAssetPath: "./hand_landmarker.task", delegate },
     numHands: 2,
     runningMode: "VIDEO",
-    minHandDetectionConfidence: 0.55,
-    minHandPresenceConfidence: 0.55,
-    minTrackingConfidence: 0.5,
+    // 阈值调低：普通家用摄像头在室内灯光下很难过 0.55，低了才抓得到手
+    minHandDetectionConfidence: 0.3,
+    minHandPresenceConfidence: 0.3,
+    minTrackingConfidence: 0.3,
   });
   try {
     // 本地 WASM 目录；自动探测 SIMD 支持并加载对应文件
@@ -780,7 +781,7 @@ function drawTrail() {
    五、UI 状态更新
    ============================================================ */
 function updateHUD() {
-  const label = {
+  let label = {
     idle: ["等待手势", "张开手掌，让树在光里舒展", 0.15],
     fist: ["握拳 · 聚合", "星光收拢，化作一棵圣诞树", 1 - gesture.openness],
     open: ["张开 · 绽放", "双手开合，缩放并扩散这棵树", gesture.openness],
@@ -789,6 +790,14 @@ function updateHUD() {
     point: ["指尖 · 牵引", "食指牵引星光，让光随笔尖流动", 1],
     ok: ["OK · 心愿", "星光四散，一句只给你的话", 1],
   }[gesture.mode] || ["等待手势", "", 0.2];
+
+  // 把「没开摄像头」「开了但没看到手」「看到手了但还没认出动作」三种情况分开讲，
+  // 不然一直显示“等待手势”，人根本不知道卡在哪一步。
+  if (gesture.mode === "idle") {
+    if (gesture.handPresent) label = ["手在画面里", "再张开一点、靠近一点，动作大些", 0.35];
+    else if (stream) label = ["没看到手", "把手掌完整放进右下角小窗，别背光", 0.12];
+    else label = ["等待手势", "点「开启摄像头」，或先漫游看树", 0.15];
+  }
 
   els.gestureTitle.textContent = label[0];
   els.gestureSub.textContent = label[1];
@@ -1156,7 +1165,8 @@ async function startCamera() {
   els.startLabel.textContent = "正在开启…";
   try {
     stream = await navigator.mediaDevices.getUserMedia({
-      video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 480 } },
+      // 分辨率给高一点：手离远了 640x480 里只剩几十个像素，检测不出来
+      video: { facingMode: "user", width: { ideal: 1280 }, height: { ideal: 720 } },
       audio: false,
     });
     els.webcam.srcObject = stream;
