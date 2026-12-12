@@ -18,8 +18,20 @@ const ACCOUNTS = {
   // 日期形式的两个都收：512 和 5.12 都能进小鱼那棵
   "512": { label: "小鱼", photos: [] },
   "5.12": { label: "小鱼", photos: [] },
-  "723": { label: "小小鱼", photos: [] },
-  "7.23": { label: "小小鱼", photos: [] },
+  "723": {
+    label: "小小鱼",
+    photos: [
+      "photos/723/01.jpg", "photos/723/02.jpg", "photos/723/03.jpg", "photos/723/04.jpg",
+      "photos/723/05.jpg", "photos/723/06.jpg", "photos/723/07.jpg", "photos/723/08.jpg",
+    ],
+  },
+  "7.23": {
+    label: "小小鱼",
+    photos: [
+      "photos/723/01.jpg", "photos/723/02.jpg", "photos/723/03.jpg", "photos/723/04.jpg",
+      "photos/723/05.jpg", "photos/723/06.jpg", "photos/723/07.jpg", "photos/723/08.jpg",
+    ],
+  },
   "520": { label: "媛媛", photos: [] },
   "99": { label: "亲爱的", photos: [] },
   "1314": { label: "张", photos: [] },
