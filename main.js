@@ -605,7 +605,7 @@ export function bootScene() {
   buildGroundRings();
   buildTopHeart();
 
-  sleighIntro = createSleighIntro(THREE, scene, { pointScale: 170, modelSize: 3.4 });
+  sleighIntro = createSleighIntro(THREE, scene, { pointScale: 520, modelSize: 5.2 });
 
   // 照片由 app.js 在启动时从 /api/photos 自动加载，这里不再塞默认示例图。
   // 若调用方已提前 addPhoto（如 localStorage 恢复），则正常创建其 3D 对象。

@@ -121,9 +121,9 @@ export function createSleighIntro(THREE, scene, options = {}) {
   const glowTex = new THREE.CanvasTexture(glowCanvas);
   const glow = new THREE.Sprite(new THREE.SpriteMaterial({
     map: glowTex, transparent: true, depthTest: false, depthWrite: false,
-    blending: THREE.AdditiveBlending, opacity: 0.9,
+    blending: THREE.AdditiveBlending, opacity: 0.42,
   }));
-  glow.scale.setScalar(3.2);
+  glow.scale.setScalar(1.5);
   group.add(glow);
   const models = createParticleSleighModels();
   const draw = createSleighRenderer(THREE, group, models, pointScale, modelSize);
@@ -231,7 +231,7 @@ export function createSleighIntro(THREE, scene, options = {}) {
 
       const lead = team[2];
       glow.position.set(lead.x, lead.y + 0.15, lead.z);
-      glow.material.opacity = 0.9 * lead.opacity;
+      glow.material.opacity = 0.42 * lead.opacity;
       const moved = Math.hypot(lead.x - lastPos[0], lead.y - lastPos[1], lead.z - lastPos[2]);
       if (moved > 0.02) {
         spawnTrail(lead.x, lead.y + 0.1, lead.z, 1);
