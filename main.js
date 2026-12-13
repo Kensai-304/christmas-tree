@@ -5,10 +5,12 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { gesture, photos, bus, nextPhotoId } from "./store.js";
+import { createSleighIntro } from "./sleigh-intro.js";
 
 console.log("✅ main.js loaded (螺旋发光粒子版)");
 
 export let scene, camera, renderer, controls;
+let sleighIntro = null;
 
 let booted = false;
 let clock;
@@ -509,6 +511,9 @@ function animate() {
   const dt = Math.min(clock.getDelta(), 0.05);
   const time = clock.getElapsedTime();
 
+  // 开场雪橇：飞完之前树保持在暗处
+  const introFade = sleighIntro ? sleighIntro.update(dt) : 1;
+
   // 手势 → 形态
   let target = smoothstep(0.16, 0.82, gesture.openness);
   if (!gesture.handPresent) target = 0;
@@ -534,18 +539,18 @@ function animate() {
   // 更新 shader uniform（位置插值全在 GPU）
   treeUniforms.uSpread.value = spreadCur;
   treeUniforms.uTime.value = time;
-  treeUniforms.uFade.value = fadeCur;
+  treeUniforms.uFade.value = fadeCur * introFade;
 
   // 光环随散开淡入并反向缓慢旋转（跟随整体淡出）
   ringGroup.children.forEach(r => {
     r.rotation.y += dt * r.userData.speed * (1 + spreadCur);
-    r.material.opacity = (0.35 + spreadCur * 0.4) * fadeCur;
+    r.material.opacity = (0.35 + spreadCur * 0.4) * fadeCur * introFade;
   });
 
   // 心形呼吸（跟随整体淡出）
   const pulse = 0.85 + 0.15 * Math.sin(time * 2.1);
-  heartLight.intensity = (2.8 + pulse * 1.2) * fadeCur;
-  heartGlow.material.opacity = (0.6 + pulse * 0.3) * fadeCur;
+  heartLight.intensity = (2.8 + pulse * 1.2) * fadeCur * introFade;
+  heartGlow.material.opacity = (0.6 + pulse * 0.3) * fadeCur * introFade;
   heartGlow.scale.setScalar(3.0 + pulse * 0.5);
   heartGroup.rotation.z = Math.sin(time * 0.5) * 0.06;
 
@@ -598,6 +603,8 @@ export function bootScene() {
   buildTreeParticles();
   buildGroundRings();
   buildTopHeart();
+
+  sleighIntro = createSleighIntro(THREE, scene, { pointScale: 120, modelSize: 1.7 });
 
   // 照片由 app.js 在启动时从 /api/photos 自动加载，这里不再塞默认示例图。
   // 若调用方已提前 addPhoto（如 localStorage 恢复），则正常创建其 3D 对象。
