@@ -1608,7 +1608,7 @@ function setTreeQuote(en, zh) {
 /* ============================================================
    十三、背景音乐（自带旋律用 Web Audio 现场合成，不占体积）
    ============================================================ */
-const bgm = { ctx: null, master: null, timer: null, step: 0, mode: null, audio: null, volume: 0.45 };
+const bgm = { ctx: null, master: null, timer: null, step: 0, mode: null, audio: null, volume: 0.9 };
 const midiHz = (m) => 440 * Math.pow(2, (m - 69) / 12);
 // 四小节：C — G — Am — F，八分音符琶音
 const BGM_PATTERN = [
@@ -1772,7 +1772,7 @@ function bgmPaint() {
     bgmPlayAudio(u);
   });
   $("music-vol")?.addEventListener("input", (e) => {
-    bgm.volume = (Number(e.target.value) / 100) * 0.9;
+    bgm.volume = Math.min(1, Number(e.target.value) / 100);
     if (bgm.master && bgm.ctx) bgm.master.gain.setTargetAtTime(bgm.volume, bgm.ctx.currentTime, 0.08);
     if (bgm.audio) bgm.audio.volume = Math.min(1, bgm.volume);
   });
