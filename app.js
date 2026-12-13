@@ -15,8 +15,6 @@ console.log("✅ app.js loaded");
    ============================================================ */
 const GATE_KEY = "xmas-gate-v2";   // v2 起改用 sessionStorage：每次开页面都要重新输
 const ACCOUNTS = {
-  // 小鱼只用 5.12 这一个入口
-  "5.12": { label: "小鱼", photos: [] },
   "723": {
     label: "小小鱼",
     photos: [
