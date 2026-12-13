@@ -124,7 +124,7 @@ export function createSleighIntro(THREE, scene, options = {}) {
   geo.setAttribute("aAlpha", new THREE.BufferAttribute(alp, 1).setUsage(THREE.DynamicDrawUsage));
   const dot = softDot(THREE);
   const mat = new THREE.ShaderMaterial({
-    uniforms: { uMap: { value: dot }, uScale: { value: 260 } },
+    uniforms: { uMap: { value: dot }, uScale: { value: 1500 } },
     vertexShader: `
       attribute vec3 aColor;
       attribute float aSize;
