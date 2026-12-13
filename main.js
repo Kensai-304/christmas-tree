@@ -544,7 +544,7 @@ function animate() {
   // 光环随散开淡入并反向缓慢旋转（跟随整体淡出）
   ringGroup.children.forEach(r => {
     r.rotation.y += dt * r.userData.speed * (1 + spreadCur);
-    r.material.opacity = (0.35 + spreadCur * 0.4) * fadeCur * introFade;
+    r.material.opacity = (0.35 + spreadCur * 0.4) * fadeCur * (0.34 + 0.66 * introFade);
   });
 
   // 心形呼吸（跟随整体淡出）
@@ -605,7 +605,7 @@ export function bootScene() {
   buildGroundRings();
   buildTopHeart();
 
-  sleighIntro = createSleighIntro(THREE, scene, { worldScale: 2.9 });
+  sleighIntro = createSleighIntro(THREE, scene, { worldScale: 3.3 });
 
   // 照片由 app.js 在启动时从 /api/photos 自动加载，这里不再塞默认示例图。
   // 若调用方已提前 addPhoto（如 localStorage 恢复），则正常创建其 3D 对象。
