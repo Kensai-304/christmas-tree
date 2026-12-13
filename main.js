@@ -652,19 +652,21 @@ uniform float uTime;
 varying vec2 vUv;
 void main() {
   vec2 uv = vUv;
-  float t = uTime * 0.05;
+  float t = uTime * 0.035;
   float band = 0.0;
-  for (int i = 0; i < 3; i++) {
+  // 五层薄纱，越往上越淡
+  for (int i = 0; i < 5; i++) {
     float fi = float(i);
-    float y = uv.y * (1.0 + fi * 0.5)
-            + sin(uv.x * 3.6 + t * (1.0 + fi * 0.35) + fi * 2.1) * 0.17;
-    band += smoothstep(0.52, 0.0, abs(y - 0.48 - fi * 0.13)) * (0.5 - fi * 0.11);
+    float y = uv.y * (1.0 + fi * 0.32)
+            + sin(uv.x * 5.2 + t * (0.8 + fi * 0.22) + fi * 1.7) * 0.10
+            + sin(uv.x * 1.7 - t * 0.6 + fi) * 0.06;
+    band += smoothstep(0.16, 0.0, abs(y - 0.52 - fi * 0.075)) * (0.34 - fi * 0.055);
   }
-  float veil = smoothstep(0.0, 0.34, uv.y) * smoothstep(1.0, 0.52, uv.y);
-  float drift = 0.5 + 0.5 * sin(uv.x * 2.2 + t * 1.6);
-  vec3 col = mix(vec3(0.10, 0.60, 0.46), vec3(0.30, 0.34, 0.86), drift * 0.8);
-  float alpha = band * veil * 0.42;
-  gl_FragColor = vec4(col * (0.55 + band * 0.9), alpha);
+  float veil = smoothstep(0.28, 0.56, uv.y) * smoothstep(1.0, 0.72, uv.y);
+  float drift = 0.5 + 0.5 * sin(uv.x * 1.8 + t * 1.1);
+  vec3 col = mix(vec3(0.08, 0.55, 0.42), vec3(0.26, 0.30, 0.80), drift * 0.85);
+  float alpha = band * veil * 0.16;
+  gl_FragColor = vec4(col, alpha);
 }
 `;
 
@@ -675,7 +677,7 @@ function buildAmbient() {
 
   // —— 极光：远处一张慢慢流的大幕 ——
   auroraMesh = new THREE.Mesh(
-    new THREE.PlaneGeometry(110, 52),
+    new THREE.PlaneGeometry(120, 46),
     new THREE.ShaderMaterial({
       uniforms: { uTime: { value: 0 } },
       vertexShader: AURORA_VERT,
@@ -686,7 +688,7 @@ function buildAmbient() {
       side: THREE.DoubleSide,
     })
   );
-  auroraMesh.position.set(0, 14, -36);
+  auroraMesh.position.set(0, 15, -36);
   auroraMesh.frustumCulled = false;
   scene.add(auroraMesh);
 
@@ -706,11 +708,11 @@ function buildAmbient() {
   const dustGeo = new THREE.BufferGeometry();
   dustGeo.setAttribute("position", new THREE.BufferAttribute(dustPos, 3));
   dustPoints = new THREE.Points(dustGeo, new THREE.PointsMaterial({
-    size: 0.15,
+    size: 0.13,
     map: dot,
     color: 0xf0e0b6,
     transparent: true,
-    opacity: 0.5,
+    opacity: 0.42,
     depthWrite: false,
     blending: THREE.AdditiveBlending,
     sizeAttenuation: true,
@@ -739,11 +741,11 @@ function buildAmbient() {
   const snowGeo = new THREE.BufferGeometry();
   snowGeo.setAttribute("position", new THREE.BufferAttribute(snowPos, 3));
   snowPoints = new THREE.Points(snowGeo, new THREE.PointsMaterial({
-    size: 0.11,
+    size: 0.085,
     map: dot,
     color: 0xffffff,
     transparent: true,
-    opacity: 0.72,
+    opacity: 0.6,
     depthWrite: false,
     blending: THREE.AdditiveBlending,
     sizeAttenuation: true,
