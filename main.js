@@ -522,6 +522,7 @@ function animate() {
   spreadCur += (target - spreadCur) * (1 - Math.exp(-dt * 4.2));
   const introSpread = sleighIntro ? sleighIntro.spread : 0;
   if (introSpread > 0) spreadCur = introSpread;
+  if (window.__forceSpread !== undefined && window.__forceSpread !== null) spreadCur = window.__forceSpread;
 
   // 整体淡出：OK 文案展示期间粒子几乎隐去，让文案成为绝对主角
   let fadeTarget = 1;
@@ -546,7 +547,8 @@ function animate() {
   // 光环随散开淡入并反向缓慢旋转（跟随整体淡出）
   ringGroup.children.forEach(r => {
     r.rotation.y += dt * r.userData.speed * (1 + spreadCur);
-    r.material.opacity = (0.35 + spreadCur * 0.4) * fadeCur * (0.34 + 0.66 * introFade);
+    r.material.opacity = (0.35 + spreadCur * 0.4) * fadeCur * (0.34 + 0.66 * introFade) * (1 - 0.75 * spreadCur);
+    r.scale.setScalar(1 + spreadCur * 0.55);
   });
 
   // 心形呼吸（跟随整体淡出）
