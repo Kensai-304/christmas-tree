@@ -1608,7 +1608,7 @@ function setTreeQuote(en, zh) {
 /* ============================================================
    十三、背景音乐（自带旋律用 Web Audio 现场合成，不占体积）
    ============================================================ */
-const bgm = { ctx: null, master: null, timer: null, step: 0, mode: null, audio: null, volume: 0.9 };
+const bgm = { ctx: null, master: null, timer: null, step: 0, mode: null, audio: null, volume: 1 };
 const midiHz = (m) => 440 * Math.pow(2, (m - 69) / 12);
 // 四小节：C — G — Am — F，八分音符琶音
 const BGM_PATTERN = [
