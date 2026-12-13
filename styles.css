@@ -3289,7 +3289,7 @@ textarea:focus {
   background: rgba(5, 16, 12, 0.92);
   box-shadow: 0 24px 70px rgba(0, 0, 0, 0.5);
   backdrop-filter: blur(18px);
-  z-index: 40;
+  z-index: 220;
   display: none;
 }
 .music-pop.is-open { display: block; }
