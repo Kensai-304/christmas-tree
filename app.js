@@ -79,6 +79,7 @@ let activeAccount = null;
       activeAccount = hit;
       gate.remove();
       applyDedication(hit.label);
+      setTreeQuote(hit.line, hit.sub);
       loadAccountPhotos();
       return;
     }
@@ -1580,3 +1581,166 @@ function scheduleCameraProbe() {
 // 留着给控制台手动查：__xmasDebug() 看状态，__xmasProbe() 量亮度
 window.__xmasDebug = cameraDebugInfo;
 window.__xmasProbe = probeCameraFrame;
+
+/* ============================================================
+   十二、树旁题句
+   ============================================================ */
+const QUOTE_DEFAULT = { en: "Merry Christmas", zh: "愿你的每一个愿望，都有人替你记着" };
+function setTreeQuote(en, zh) {
+  const e = document.getElementById("tree-quote-en");
+  const z = document.getElementById("tree-quote-zh");
+  const enText = (en || "").trim() || QUOTE_DEFAULT.en;
+  const zhText = (zh || "").trim() || QUOTE_DEFAULT.zh;
+  if (e) {
+    e.textContent = enText;
+    e.style.fontSize = enText.length > 16 ? "clamp(19px, 2.1vw, 32px)" : "";
+  }
+  if (z) z.textContent = zhText;
+}
+(function initTreeQuote() {
+  const fromUrlEn = (urlParams.get("line") || "").trim();
+  const fromUrlZh = (urlParams.get("sub") || "").trim();
+  const acc = typeof activeAccount !== "undefined" ? activeAccount : null;
+  setTreeQuote((acc && acc.line) || fromUrlEn, (acc && acc.sub) || fromUrlZh);
+})();
+
+/* ============================================================
+   十三、背景音乐（自带旋律用 Web Audio 现场合成，不占体积）
+   ============================================================ */
+const bgm = { ctx: null, master: null, timer: null, step: 0, mode: null, audio: null, volume: 0.45 };
+const midiHz = (m) => 440 * Math.pow(2, (m - 69) / 12);
+// 四小节：C — G — Am — F，八分音符琶音
+const BGM_PATTERN = [
+  [72, 76, 79, 76],
+  [67, 71, 74, 71],
+  [69, 72, 76, 72],
+  [65, 69, 72, 69],
+];
+
+function bgmCtxGet() {
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) return null;
+  if (!bgm.ctx) {
+    bgm.ctx = new AC();
+    bgm.master = bgm.ctx.createGain();
+    bgm.master.gain.value = 0;
+    bgm.master.connect(bgm.ctx.destination);
+  }
+  if (bgm.ctx.state === "suspended") bgm.ctx.resume();
+  return bgm.ctx;
+}
+
+function bgmPluck(freq, at, dur, peak) {
+  const ctx = bgm.ctx;
+  if (!ctx) return;
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  osc.type = "triangle";
+  osc.frequency.value = freq;
+  gain.gain.setValueAtTime(0, at);
+  gain.gain.linearRampToValueAtTime(peak, at + 0.014);
+  gain.gain.exponentialRampToValueAtTime(0.0001, at + dur);
+  osc.connect(gain);
+  gain.connect(bgm.master);
+  osc.start(at);
+  osc.stop(at + dur + 0.05);
+}
+
+function bgmStopAudio() {
+  if (bgm.audio) {
+    try { bgm.audio.pause(); } catch (e) { /* 忽略 */ }
+    bgm.audio = null;
+  }
+}
+
+function bgmStopBuiltin() {
+  if (bgm.timer) { clearInterval(bgm.timer); bgm.timer = null; }
+  if (bgm.master && bgm.ctx) {
+    bgm.master.gain.cancelScheduledValues(bgm.ctx.currentTime);
+    bgm.master.gain.setTargetAtTime(0, bgm.ctx.currentTime, 0.1);
+  }
+}
+
+function bgmStop() {
+  bgmStopBuiltin();
+  bgmStopAudio();
+  bgm.mode = null;
+  bgmPaint();
+}
+
+function bgmPlayBuiltin() {
+  const ctx = bgmCtxGet();
+  if (!ctx) { showToast("这个浏览器不支持音频", 3000); return; }
+  bgmStopAudio();
+  if (bgm.timer) { clearInterval(bgm.timer); bgm.timer = null; }
+  bgm.mode = "builtin";
+  bgm.step = 0;
+  bgm.master.gain.cancelScheduledValues(ctx.currentTime);
+  bgm.master.gain.setValueAtTime(Math.max(bgm.master.gain.value, 0.0001), ctx.currentTime);
+  bgm.master.gain.linearRampToValueAtTime(bgm.volume, ctx.currentTime + 1.5);
+  let next = ctx.currentTime + 0.1;
+  const tick = () => {
+    while (next < bgm.ctx.currentTime + 0.8) {
+      const bar = Math.floor(bgm.step / 4) % BGM_PATTERN.length;
+      const note = BGM_PATTERN[bar][bgm.step % 4];
+      bgmPluck(midiHz(note), next, 1.3, 0.12);
+      if (bgm.step % 4 === 0) bgmPluck(midiHz(note - 24), next, 2.6, 0.045);
+      next += 0.44;
+      bgm.step++;
+    }
+  };
+  tick();
+  bgm.timer = setInterval(tick, 260);
+  bgmPaint();
+}
+
+function bgmPlayAudio(src) {
+  bgmStopBuiltin();
+  bgmStopAudio();
+  const a = new Audio(src);
+  a.loop = true;
+  a.crossOrigin = "anonymous";
+  a.volume = Math.min(1, bgm.volume);
+  bgm.audio = a;
+  a.play().then(() => { bgm.mode = "audio"; bgmPaint(); })
+    .catch((e) => { showToast("这首放不出来：" + (e.message || e.name), 4200); bgmStop(); });
+}
+
+function bgmPaint() {
+  const st = $("music-builtin-state");
+  if (st) st.textContent = bgm.mode === "builtin" ? "开" : "关";
+  const btn = $("music-btn");
+  if (btn) btn.classList.toggle("is-on", !!bgm.mode);
+}
+
+(function wireMusic() {
+  const btn = $("music-btn");
+  const pop = $("music-pop");
+  if (!btn || !pop) return;
+  btn.addEventListener("click", (e) => { e.stopPropagation(); pop.classList.toggle("is-open"); });
+  pop.addEventListener("click", (e) => e.stopPropagation());
+  $("music-close")?.addEventListener("click", () => pop.classList.remove("is-open"));
+  document.addEventListener("click", () => pop.classList.remove("is-open"));
+
+  $("music-builtin")?.addEventListener("click", () => {
+    if (bgm.mode === "builtin") bgmStop(); else bgmPlayBuiltin();
+  });
+  $("music-pick")?.addEventListener("click", () => $("music-file")?.click());
+  $("music-file")?.addEventListener("change", (e) => {
+    const f = e.target.files && e.target.files[0];
+    if (!f) return;
+    bgmPlayAudio(URL.createObjectURL(f));
+    showToast("正在放：" + f.name.replace(/\.[^.]+$/, ""), 3200);
+    e.target.value = "";
+  });
+  $("music-url-go")?.addEventListener("click", () => {
+    const u = ($("music-url").value || "").trim();
+    if (!u) { showToast("先粘一条音乐链接", 2600); return; }
+    bgmPlayAudio(u);
+  });
+  $("music-vol")?.addEventListener("input", (e) => {
+    bgm.volume = (Number(e.target.value) / 100) * 0.9;
+    if (bgm.master && bgm.ctx) bgm.master.gain.setTargetAtTime(bgm.volume, bgm.ctx.currentTime, 0.08);
+    if (bgm.audio) bgm.audio.volume = Math.min(1, bgm.volume);
+  });
+})();
