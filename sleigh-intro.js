@@ -106,6 +106,25 @@ export function createSleighIntro(THREE, scene, options = {}) {
   group.renderOrder = 3;
   scene.add(group);
 
+  // 雪橇自带一圈暖光，太小的时候靠这点光认出它在飞
+  const glowCanvas = document.createElement("canvas");
+  glowCanvas.width = glowCanvas.height = 128;
+  {
+    const g = glowCanvas.getContext("2d");
+    const grad = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+    grad.addColorStop(0, "rgba(255,236,190,0.85)");
+    grad.addColorStop(0.35, "rgba(255,200,120,0.35)");
+    grad.addColorStop(1, "rgba(255,180,90,0)");
+    g.fillStyle = grad;
+    g.fillRect(0, 0, 128, 128);
+  }
+  const glowTex = new THREE.CanvasTexture(glowCanvas);
+  const glow = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: glowTex, transparent: true, depthTest: false, depthWrite: false,
+    blending: THREE.AdditiveBlending, opacity: 0.9,
+  }));
+  glow.scale.setScalar(3.2);
+  group.add(glow);
   const models = createParticleSleighModels();
   const draw = createSleighRenderer(THREE, group, models, pointScale, modelSize);
 
@@ -211,6 +230,8 @@ export function createSleighIntro(THREE, scene, options = {}) {
       }
 
       const lead = team[2];
+      glow.position.set(lead.x, lead.y + 0.15, lead.z);
+      glow.material.opacity = 0.9 * lead.opacity;
       const moved = Math.hypot(lead.x - lastPos[0], lead.y - lastPos[1], lead.z - lastPos[2]);
       if (moved > 0.02) {
         spawnTrail(lead.x, lead.y + 0.1, lead.z, 1);
