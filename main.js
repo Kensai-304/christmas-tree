@@ -662,10 +662,11 @@ void main() {
             + sin(uv.x * 1.7 - t * 0.6 + fi) * 0.06;
     band += smoothstep(0.16, 0.0, abs(y - 0.52 - fi * 0.075)) * (0.34 - fi * 0.055);
   }
-  float veil = smoothstep(0.28, 0.56, uv.y) * smoothstep(1.0, 0.72, uv.y);
+  float veil = smoothstep(0.18, 0.55, uv.y) * smoothstep(1.0, 0.7, uv.y);
   float drift = 0.5 + 0.5 * sin(uv.x * 1.8 + t * 1.1);
   vec3 col = mix(vec3(0.08, 0.55, 0.42), vec3(0.26, 0.30, 0.80), drift * 0.85);
-  float alpha = band * veil * 0.16;
+  float stri = 0.55 + 0.45 * sin(uv.x * 26.0 + t * 1.4);  // 竖向光丝
+  float alpha = band * veil * 0.34 * stri;
   gl_FragColor = vec4(col, alpha);
 }
 `;
