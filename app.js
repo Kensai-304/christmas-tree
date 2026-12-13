@@ -1385,6 +1385,7 @@ function enterExperience(withCamera) {
   els.cameraPanel.classList.toggle("is-collapsed", !withCamera);
   setTimeout(() => { els.intro.style.display = "none"; }, 1000);
   showWelcomeOnce();
+  startAutoMusic();           // 点进来的这一下算手势，正好可以自动开音乐
 }
 
 async function startCamera() {
@@ -1706,9 +1707,38 @@ function bgmPlayAudio(src) {
     .catch((e) => { showToast("这首放不出来：" + (e.message || e.name), 4200); bgmStop(); });
 }
 
+/* 八个人共享的背景音乐（放在仓库里，谁打开都能听见） */
+const BG_TRACK = "music/bgm.mp3";
+let autoMusicTried = false;
+
+function bgmPlayTrack(quiet) {
+  bgmStopBuiltin();
+  bgmStopAudio();
+  const a = new Audio(BG_TRACK);
+  a.loop = true;
+  a.volume = Math.min(1, bgm.volume);
+  bgm.audio = a;
+  a.play()
+    .then(() => { bgm.mode = "track"; bgmPaint(); })
+    .catch((e) => {
+      bgm.mode = null;
+      bgmPaint();
+      if (!quiet) showToast("背景音乐没能播放：" + (e.message || e.name), 4200);
+    });
+}
+
+function startAutoMusic() {
+  if (autoMusicTried) return;
+  autoMusicTried = true;
+  if (bgm.mode) return;
+  bgmPlayTrack(true);
+}
+
 function bgmPaint() {
   const st = $("music-builtin-state");
   if (st) st.textContent = bgm.mode === "builtin" ? "开" : "关";
+  const ts = $("music-track-state");
+  if (ts) ts.textContent = bgm.mode === "track" || bgm.mode === "audio" ? "开" : "关";
   const btn = $("music-btn");
   if (btn) btn.classList.toggle("is-on", !!bgm.mode);
 }
@@ -1722,6 +1752,9 @@ function bgmPaint() {
   $("music-close")?.addEventListener("click", () => pop.classList.remove("is-open"));
   document.addEventListener("click", () => pop.classList.remove("is-open"));
 
+  $("music-track")?.addEventListener("click", () => {
+    if (bgm.mode === "track") bgmStop(); else bgmPlayTrack();
+  });
   $("music-builtin")?.addEventListener("click", () => {
     if (bgm.mode === "builtin") bgmStop(); else bgmPlayBuiltin();
   });
