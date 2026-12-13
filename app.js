@@ -8,6 +8,15 @@ import { recognize, applyTakeover, updateTrainer, initTrainer, showTrainer, rese
 
 console.log("✅ app.js loaded");
 
+/* 把模型和 wasm 交给 Service Worker 常驻缓存：
+   之后不管我发多少次新版，这几个大文件都不会重新下载。
+   想让它彻底重下：浏览器里清掉本站站点数据即可。 */
+if ("serviceWorker" in navigator && location.protocol === "https:") {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("./sw.js").catch((e) => console.warn("Service Worker 注册失败", e));
+  });
+}
+
 /* ============================================================
    零、口令门 —— 一个口令对应一棵树
    口令写在源码里，会翻源码的人能看到。它挡的是「顺手点开链接的人」。
