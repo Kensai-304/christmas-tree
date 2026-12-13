@@ -56,7 +56,7 @@ const ACCOUNTS = {
   "1314": { label: "张", photos: [] },
   "1314520": { label: "正", photos: [] },
   "5201314": { label: "浩", photos: [] },
-  "999": { label: "我", photos: [] },
+  "111": { label: "我", photos: [] },
 };
 let activeAccount = null;
 
