@@ -557,7 +557,7 @@ function animate() {
   heartGroup.rotation.z = Math.sin(time * 0.5) * 0.06;
 
   if (neonRibbon) {
-    neonRibbon.material.opacity = 1 * introFade * fadeCur;
+    neonRibbon.material.uniforms.uOpacity.value = introFade * fadeCur;
     neonRibbon.rotation.y = Math.sin(time * 0.22) * 0.18;
   }
   heartGroup.visible = introFade > 0.02;
@@ -807,33 +807,86 @@ function updateAmbient(time, dt) {
 let neonRibbon = null;
 
 function buildNeonRibbon() {
-  const COUNT = 1200;
+  const COUNT = 1400;
   const turns = 2.7;
-  const pos = new Float32Array(COUNT * 3);
+  const ribbon = new Float32Array(COUNT * 3);
+  const scatter = new Float32Array(COUNT * 3);
   const sizes = new Float32Array(COUNT);
+  const phases = new Float32Array(COUNT);
+
   for (let i = 0; i < COUNT; i++) {
     const t = i / (COUNT - 1);
     const a = t * turns * Math.PI * 2 - 0.45;
     const r = coneRadius(t) * 1.06 + 0.03;
-    pos[i * 3] = Math.cos(a) * r;
-    pos[i * 3 + 1] = TREE_BOTTOM + 0.1 + t * (TREE_H - 0.28);
-    pos[i * 3 + 2] = Math.sin(a) * r;
-    sizes[i] = rand(0.8, 1.9);
+    ribbon[i * 3] = Math.cos(a) * r;
+    ribbon[i * 3 + 1] = TREE_BOTTOM + 0.1 + t * (TREE_H - 0.28);
+    ribbon[i * 3 + 2] = Math.sin(a) * r;
+
+    const sc = scatterPoint();
+    scatter[i * 3] = sc.x;
+    scatter[i * 3 + 1] = sc.y;
+    scatter[i * 3 + 2] = sc.z;
+
+    sizes[i] = rand(0.9, 2.0);
+    phases[i] = rand(0, Math.PI * 2);
   }
+
   const geo = new THREE.BufferGeometry();
-  geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+  geo.setAttribute("position", new THREE.BufferAttribute(ribbon, 3));
+  geo.setAttribute("aRibbon", new THREE.BufferAttribute(ribbon, 3));
+  geo.setAttribute("aScatter", new THREE.BufferAttribute(scatter, 3));
   geo.setAttribute("aSize", new THREE.BufferAttribute(sizes, 1));
-  const tex = radialTexture("rgba(255,255,255,1)", "rgba(226,241,255,0.62)", "rgba(190,220,255,0)");
-  neonRibbon = new THREE.Points(geo, new THREE.PointsMaterial({
-    size: 0.16,
-    map: tex,
-    color: 0xffffff,
+  geo.setAttribute("aPhase", new THREE.BufferAttribute(phases, 1));
+
+  // 和树共用 uSpread / uTime / uDpr：树散开它也散开，树聚拢它也归位
+  const mat = new THREE.ShaderMaterial({
+    uniforms: {
+      uSpread: treeUniforms.uSpread,
+      uTime: treeUniforms.uTime,
+      uDpr: treeUniforms.uDpr,
+      uOpacity: { value: 0 },
+    },
+    vertexShader: `
+      attribute vec3 aRibbon;
+      attribute vec3 aScatter;
+      attribute float aSize;
+      attribute float aPhase;
+      uniform float uSpread;
+      uniform float uTime;
+      uniform float uDpr;
+      uniform float uOpacity;
+      varying float vAlpha;
+      void main() {
+        vec3 pos = mix(aRibbon, aScatter, uSpread);
+        float w = uSpread * 0.5;
+        pos.x += sin(uTime * 0.7 + aPhase) * w;
+        pos.y += cos(uTime * 0.55 + aPhase) * w;
+        pos.z += sin(uTime * 0.65 + aPhase * 1.4) * w;
+        vec4 mv = modelViewMatrix * vec4(pos, 1.0);
+        gl_PointSize = aSize * uDpr * (72.0 / max(-mv.z, 0.1)) * (1.0 - 0.2 * uSpread);
+        gl_Position = projectionMatrix * mv;
+        vAlpha = uOpacity * (0.75 + 0.25 * sin(uTime * 2.4 + aPhase * 1.9));
+      }
+    `,
+    fragmentShader: `
+      precision mediump float;
+      varying float vAlpha;
+      void main() {
+        vec2 uv = gl_PointCoord - 0.5;
+        float d = length(uv);
+        if (d > 0.5) discard;
+        float core = smoothstep(0.16, 0.0, d);
+        float halo = pow(smoothstep(0.5, 0.0, d), 1.4);
+        float a = (core * 0.9 + halo * 0.55) * vAlpha;
+        gl_FragColor = vec4(vec3(0.93, 0.97, 1.0), a);
+      }
+    `,
     transparent: true,
-    opacity: 0,
     depthWrite: false,
     blending: THREE.AdditiveBlending,
-    sizeAttenuation: true,
-  }));
+  });
+
+  neonRibbon = new THREE.Points(geo, mat);
   neonRibbon.frustumCulled = false;
   neonRibbon.renderOrder = 2;
   treeRoot.add(neonRibbon);
