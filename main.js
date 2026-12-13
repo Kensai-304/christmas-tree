@@ -557,7 +557,7 @@ function animate() {
   heartGroup.rotation.z = Math.sin(time * 0.5) * 0.06;
 
   if (neonRibbon) {
-    neonRibbon.material.opacity = 0.8 * introFade * fadeCur;
+    neonRibbon.material.opacity = 1 * introFade * fadeCur;
     neonRibbon.rotation.y = Math.sin(time * 0.22) * 0.18;
   }
   heartGroup.visible = introFade > 0.02;
@@ -825,7 +825,7 @@ function buildNeonRibbon() {
   geo.setAttribute("aSize", new THREE.BufferAttribute(sizes, 1));
   const tex = radialTexture("rgba(255,255,255,1)", "rgba(226,241,255,0.62)", "rgba(190,220,255,0)");
   neonRibbon = new THREE.Points(geo, new THREE.PointsMaterial({
-    size: 0.075,
+    size: 0.16,
     map: tex,
     color: 0xffffff,
     transparent: true,

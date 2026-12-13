@@ -1,4 +1,4 @@
-﻿// ============================================================
+// ============================================================
 // 开场：圣诞老人驾雪橇绕树爬升到顶，炸成雪花，树随后亮起
 // 雪橇造型取自 yanami-sec/christmas-snow-globe 的粒子模型，
 // 这里把它烘成一张发光贴图来飞，小尺寸下更认得出是什么。
@@ -267,9 +267,9 @@ export function createSleighIntro(THREE, scene, options = {}) {
           addFlake(
             x - Math.cos(heading) * 0.55, y + 0.1, z - Math.sin(heading) * 0.55,
             (Math.random() - 0.5) * 0.5, 0.1 + Math.random() * 0.3, (Math.random() - 0.5) * 0.5,
-            0.05 + Math.random() * 0.08, 0.8 + Math.random() * 0.6,
+            0.07 + Math.random() * 0.12, 0.9 + Math.random() * 0.7,
             Math.random() < 0.5 ? [1.0, 0.92, 0.72] : [0.85, 0.93, 1.0],
-            0.75
+            0.9
           );
         }
         last = [x, y, z];
