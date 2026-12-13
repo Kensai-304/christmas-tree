@@ -550,6 +550,10 @@ function animate() {
   heartGroup.rotation.z = Math.sin(time * 0.5) * 0.06;
 
   updatePhotos(time, fadeCur);
+
+  // 环境特效：极光 / 星尘 / 雪
+  if (!ambientBuilt) buildAmbient();
+  updateAmbient(time, dt);
   controls.update();
   renderer.render(scene, camera);
 }
@@ -609,4 +613,171 @@ export function bootScene() {
   animate();
   bus.emit("scene:ready");
   console.log("✅ 螺旋发光粒子场景就绪");
+}
+
+/* ============================================================
+   七、环境特效：极光 / 漂浮星尘 / 雪花
+   ============================================================ */
+let ambientBuilt = false;
+let auroraMesh = null;
+let dustPoints = null, dustPos = null, dustMeta = [];
+let snowPoints = null, snowPos = null, snowMeta = [];
+
+function softDotTexture(size = 64) {
+  const c = document.createElement("canvas");
+  c.width = size;
+  c.height = size;
+  const ctx = c.getContext("2d");
+  const g = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+  g.addColorStop(0, "rgba(255,255,255,1)");
+  g.addColorStop(0.32, "rgba(255,255,255,0.6)");
+  g.addColorStop(1, "rgba(255,255,255,0)");
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, size, size);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+const AURORA_VERT = `
+varying vec2 vUv;
+void main() {
+  vUv = uv;
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+}
+`;
+
+const AURORA_FRAG = `
+uniform float uTime;
+varying vec2 vUv;
+void main() {
+  vec2 uv = vUv;
+  float t = uTime * 0.05;
+  float band = 0.0;
+  for (int i = 0; i < 3; i++) {
+    float fi = float(i);
+    float y = uv.y * (1.0 + fi * 0.5)
+            + sin(uv.x * 3.6 + t * (1.0 + fi * 0.35) + fi * 2.1) * 0.17;
+    band += smoothstep(0.52, 0.0, abs(y - 0.48 - fi * 0.13)) * (0.5 - fi * 0.11);
+  }
+  float veil = smoothstep(0.0, 0.34, uv.y) * smoothstep(1.0, 0.52, uv.y);
+  float drift = 0.5 + 0.5 * sin(uv.x * 2.2 + t * 1.6);
+  vec3 col = mix(vec3(0.10, 0.60, 0.46), vec3(0.30, 0.34, 0.86), drift * 0.8);
+  float alpha = band * veil * 0.42;
+  gl_FragColor = vec4(col * (0.55 + band * 0.9), alpha);
+}
+`;
+
+function buildAmbient() {
+  if (ambientBuilt || !scene) return;
+  ambientBuilt = true;
+  const dot = softDotTexture();
+
+  // —— 极光：远处一张慢慢流的大幕 ——
+  auroraMesh = new THREE.Mesh(
+    new THREE.PlaneGeometry(110, 52),
+    new THREE.ShaderMaterial({
+      uniforms: { uTime: { value: 0 } },
+      vertexShader: AURORA_VERT,
+      fragmentShader: AURORA_FRAG,
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide,
+    })
+  );
+  auroraMesh.position.set(0, 14, -36);
+  auroraMesh.frustumCulled = false;
+  scene.add(auroraMesh);
+
+  // —— 星尘：绕着树慢慢浮 ——
+  const DUST = 260;
+  dustPos = new Float32Array(DUST * 3);
+  dustMeta = [];
+  for (let i = 0; i < DUST; i++) {
+    const r = 5.5 + Math.random() * 15;
+    const a = Math.random() * Math.PI * 2;
+    const y0 = -3 + Math.random() * 17;
+    dustPos[i * 3] = Math.cos(a) * r;
+    dustPos[i * 3 + 1] = y0;
+    dustPos[i * 3 + 2] = Math.sin(a) * r;
+    dustMeta.push({ r, y0, phase: a, speed: 0.05 + Math.random() * 0.09 });
+  }
+  const dustGeo = new THREE.BufferGeometry();
+  dustGeo.setAttribute("position", new THREE.BufferAttribute(dustPos, 3));
+  dustPoints = new THREE.Points(dustGeo, new THREE.PointsMaterial({
+    size: 0.15,
+    map: dot,
+    color: 0xf0e0b6,
+    transparent: true,
+    opacity: 0.5,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    sizeAttenuation: true,
+  }));
+  dustPoints.frustumCulled = false;
+  scene.add(dustPoints);
+
+  // —— 雪：缓缓落下 ——
+  const SNOW = 240;
+  snowPos = new Float32Array(SNOW * 3);
+  snowMeta = [];
+  for (let i = 0; i < SNOW; i++) {
+    const x0 = (Math.random() - 0.5) * 44;
+    const y = Math.random() * 32 - 3;
+    const z = (Math.random() - 0.5) * 26 + 3;
+    snowPos[i * 3] = x0;
+    snowPos[i * 3 + 1] = y;
+    snowPos[i * 3 + 2] = z;
+    snowMeta.push({
+      x0,
+      vy: 0.35 + Math.random() * 0.55,
+      sway: 0.3 + Math.random() * 0.7,
+      phase: Math.random() * Math.PI * 2,
+    });
+  }
+  const snowGeo = new THREE.BufferGeometry();
+  snowGeo.setAttribute("position", new THREE.BufferAttribute(snowPos, 3));
+  snowPoints = new THREE.Points(snowGeo, new THREE.PointsMaterial({
+    size: 0.11,
+    map: dot,
+    color: 0xffffff,
+    transparent: true,
+    opacity: 0.72,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    sizeAttenuation: true,
+  }));
+  snowPoints.frustumCulled = false;
+  scene.add(snowPoints);
+}
+
+function updateAmbient(time, dt) {
+  if (!ambientBuilt) return;
+
+  if (auroraMesh) auroraMesh.material.uniforms.uTime.value = time;
+
+  if (dustPoints) {
+    for (let i = 0; i < dustMeta.length; i++) {
+      const m = dustMeta[i];
+      const a = m.phase + time * m.speed * 0.4;
+      dustPos[i * 3] = Math.cos(a) * m.r;
+      dustPos[i * 3 + 1] = m.y0 + Math.sin(time * m.speed + m.phase) * 1.1;
+      dustPos[i * 3 + 2] = Math.sin(a) * m.r;
+    }
+    dustPoints.geometry.attributes.position.needsUpdate = true;
+  }
+
+  if (snowPoints) {
+    for (let i = 0; i < snowMeta.length; i++) {
+      const m = snowMeta[i];
+      snowPos[i * 3 + 1] -= m.vy * dt;
+      snowPos[i * 3] = m.x0 + Math.sin(time * 0.55 + m.phase) * m.sway;
+      if (snowPos[i * 3 + 1] < -4) {
+        snowPos[i * 3 + 1] = 30 + Math.random() * 4;
+        m.x0 = (Math.random() - 0.5) * 44;
+      }
+    }
+    snowPoints.geometry.attributes.position.needsUpdate = true;
+  }
 }
