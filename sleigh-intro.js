@@ -308,6 +308,15 @@ export function createSleighIntro(THREE, scene, options = {}) {
     return fade;
   }
 
+  window.__sleighDebug = () => ({
+    phase,
+    flakes: flakes.length,
+    drawRange: geo.drawRange.count,
+    sample: flakes[0] ? { x: +flakes[0].x.toFixed(2), y: +flakes[0].y.toFixed(2), size: +flakes[0].size.toFixed(3), alpha: +flakes[0].alpha.toFixed(2) } : null,
+    uScale: mat.uniforms.uScale.value,
+    pointsVisible: points.visible,
+  });
+
   return {
     update,
     get fade() { return fade; },
