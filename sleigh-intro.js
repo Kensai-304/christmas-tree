@@ -262,12 +262,12 @@ export function createSleighIntro(THREE, scene, options = {}) {
 
       const moved = Math.hypot(x - last[0], y - last[1], z - last[2]);
       if (moved > 0.02) {
-        const spawn = 3 + Math.floor(p * 4);
+        const spawn = 5 + Math.floor(p * 5);
         for (let k = 0; k < spawn; k++) {
           addFlake(
             x - Math.cos(heading) * 0.55, y + 0.1, z - Math.sin(heading) * 0.55,
             (Math.random() - 0.5) * 0.5, 0.1 + Math.random() * 0.3, (Math.random() - 0.5) * 0.5,
-            0.10 + Math.random() * 0.14, 2.4 + Math.random() * 1.8,
+            0.13 + Math.random() * 0.16, 2.8 + Math.random() * 2.0,
             Math.random() < 0.5 ? [1.0, 0.92, 0.72] : [0.85, 0.93, 1.0],
             1.0
           );
