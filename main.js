@@ -694,7 +694,7 @@ function buildAmbient() {
   scene.add(auroraMesh);
 
   // —— 星尘：绕着树慢慢浮 ——
-  const DUST = 260;
+  const DUST = 470;
   dustPos = new Float32Array(DUST * 3);
   dustMeta = [];
   for (let i = 0; i < DUST; i++) {
@@ -722,7 +722,7 @@ function buildAmbient() {
   scene.add(dustPoints);
 
   // —— 雪：缓缓落下 ——
-  const SNOW = 240;
+  const SNOW = 540;
   snowPos = new Float32Array(SNOW * 3);
   snowMeta = [];
   for (let i = 0; i < SNOW; i++) {
