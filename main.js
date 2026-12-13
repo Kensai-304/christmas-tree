@@ -520,6 +520,8 @@ function animate() {
   if (gesture.pinch) target = Math.max(target, 0.9);   // 捏合：保持散开
   if (gesture.ok) target = 1;                          // OK：粒子彻底四散
   spreadCur += (target - spreadCur) * (1 - Math.exp(-dt * 4.2));
+  const introSpread = sleighIntro ? sleighIntro.spread : 0;
+  if (introSpread > 0) spreadCur = introSpread;
 
   // 整体淡出：OK 文案展示期间粒子几乎隐去，让文案成为绝对主角
   let fadeTarget = 1;
@@ -553,6 +555,11 @@ function animate() {
   heartGlow.material.opacity = (0.6 + pulse * 0.3) * fadeCur * introFade;
   heartGlow.scale.setScalar(3.0 + pulse * 0.5);
   heartGroup.rotation.z = Math.sin(time * 0.5) * 0.06;
+
+  if (neonRibbon) {
+    neonRibbon.material.opacity = 0.8 * introFade * fadeCur;
+    neonRibbon.rotation.y = Math.sin(time * 0.22) * 0.18;
+  }
   heartGroup.visible = introFade > 0.02;
 
   updatePhotos(time, fadeCur);
@@ -604,6 +611,7 @@ export function bootScene() {
   buildTreeParticles();
   buildGroundRings();
   buildTopHeart();
+  buildNeonRibbon();
 
   sleighIntro = createSleighIntro(THREE, scene, { worldScale: 3.3 });
 
@@ -791,4 +799,42 @@ function updateAmbient(time, dt) {
     }
     snowPoints.geometry.attributes.position.needsUpdate = true;
   }
+}
+
+/* ============================================================
+   八、树身的白色霓虹灯带
+   ============================================================ */
+let neonRibbon = null;
+
+function buildNeonRibbon() {
+  const COUNT = 1200;
+  const turns = 2.7;
+  const pos = new Float32Array(COUNT * 3);
+  const sizes = new Float32Array(COUNT);
+  for (let i = 0; i < COUNT; i++) {
+    const t = i / (COUNT - 1);
+    const a = t * turns * Math.PI * 2 - 0.45;
+    const r = coneRadius(t) * 1.06 + 0.03;
+    pos[i * 3] = Math.cos(a) * r;
+    pos[i * 3 + 1] = TREE_BOTTOM + 0.1 + t * (TREE_H - 0.28);
+    pos[i * 3 + 2] = Math.sin(a) * r;
+    sizes[i] = rand(0.8, 1.9);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+  geo.setAttribute("aSize", new THREE.BufferAttribute(sizes, 1));
+  const tex = radialTexture("rgba(255,255,255,1)", "rgba(226,241,255,0.62)", "rgba(190,220,255,0)");
+  neonRibbon = new THREE.Points(geo, new THREE.PointsMaterial({
+    size: 0.075,
+    map: tex,
+    color: 0xffffff,
+    transparent: true,
+    opacity: 0,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    sizeAttenuation: true,
+  }));
+  neonRibbon.frustumCulled = false;
+  neonRibbon.renderOrder = 2;
+  treeRoot.add(neonRibbon);
 }

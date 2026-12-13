@@ -1,4 +1,4 @@
-// ============================================================
+﻿// ============================================================
 // 开场：圣诞老人驾雪橇绕树爬升到顶，炸成雪花，树随后亮起
 // 雪橇造型取自 yanami-sec/christmas-snow-globe 的粒子模型，
 // 这里把它烘成一张发光贴图来飞，小尺寸下更认得出是什么。
@@ -8,7 +8,7 @@ import { createParticleSleighModels } from "./sleigh-art.js";
 const TREE_H = 9.6;
 const TREE_BOTTOM = -4.8;
 const FLIGHT = 7.6;
-const BURST = 2.0;
+const FORM = 3.8;
 const PX_PER_UNIT = 640;      // 烘图分辨率
 const LAYOUT = [
   ["lead-deer", 0.62],
@@ -164,6 +164,8 @@ export function createSleighIntro(THREE, scene, options = {}) {
   let t = 0;
   let phase = 0;
   let fade = 0;
+  let spread = 1;
+  let lifted = false;
   let last = pathAt(0);
 
   function addFlake(x, y, z, vx, vy, vz, size, life, color, alpha) {
@@ -171,22 +173,31 @@ export function createSleighIntro(THREE, scene, options = {}) {
     flakes.push({ x, y, z, vx, vy, vz, size, alpha, color, decay: 1 / Math.max(0.2, life) });
   }
 
-  function explode(x, y, z) {
-    for (let i = 0; i < 520; i++) {
-      const theta = Math.random() * Math.PI * 2;
-      const phi = Math.acos(2 * Math.random() - 1);
-      const speed = 1.4 + Math.random() * 4.2;
-      const gold = Math.random() < 0.35;
+  // 起飞那一刻脚下迸出的星尘
+  function liftoffDust(x, y, z) {
+    for (let i = 0; i < 160; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const r = Math.random() * 2.2;
       addFlake(
-        x, y, z,
-        Math.sin(phi) * Math.cos(theta) * speed,
-        Math.cos(phi) * speed * 0.8 + 0.5,
-        Math.sin(phi) * Math.sin(theta) * speed,
-        0.10 + Math.random() * 0.22,
-        0.7 + Math.random() * 1.1,
-        gold ? [1.0, 0.86, 0.6] : [0.86, 0.95, 1.0],
-        0.9
+        Math.cos(a) * r, y + Math.random() * 0.25, Math.sin(a) * r,
+        Math.cos(a) * (0.6 + Math.random()), 0.5 + Math.random() * 0.9, Math.sin(a) * (0.6 + Math.random()),
+        0.05 + Math.random() * 0.1,
+        1.2 + Math.random() * 1.2,
+        Math.random() < 0.4 ? [1.0, 0.94, 0.8] : [0.88, 0.95, 1.0],
+        0.8
       );
+    }
+  }
+
+  // 把光带里的每一粒都指派到一个沿螺旋线的落点，最后收成树
+  function assignTargets() {
+    for (const f of flakes) {
+      const p = clamp((f.y - TREE_BOTTOM) / (TREE_H + 0.6) + (Math.random() - 0.5) * 0.12);
+      const t = pathAt(p);
+      const shrink = 0.16 + Math.random() * 0.22;
+      f.tx = t[0] * shrink;
+      f.ty = t[1];
+      f.tz = t[2] * shrink;
     }
   }
 
@@ -230,6 +241,10 @@ export function createSleighIntro(THREE, scene, options = {}) {
     t += dt;
 
     if (phase === 0) {
+      if (!lifted) {
+        lifted = true;
+        liftoffDust(0, TREE_BOTTOM - 0.1, 0);
+      }
       const p = clamp(t / FLIGHT);
       const eased = 1 - Math.pow(1 - p, 2.4);
       const [x, y, z] = pathAt(eased);
@@ -247,7 +262,8 @@ export function createSleighIntro(THREE, scene, options = {}) {
 
       const moved = Math.hypot(x - last[0], y - last[1], z - last[2]);
       if (moved > 0.02) {
-        for (let k = 0; k < 2; k++) {
+        const spawn = 1 + Math.floor(p * 3);
+        for (let k = 0; k < spawn; k++) {
           addFlake(
             x - Math.cos(heading) * 0.55, y + 0.1, z - Math.sin(heading) * 0.55,
             (Math.random() - 0.5) * 0.5, 0.1 + Math.random() * 0.3, (Math.random() - 0.5) * 0.5,
@@ -262,15 +278,28 @@ export function createSleighIntro(THREE, scene, options = {}) {
       if (p >= 1) {
         phase = 1;
         t = 0;
-        explode(0, TREE_BOTTOM + TREE_H + 0.15, 0);
         sprite.material.opacity = 0;
+        assignTargets();
       }
     } else if (phase === 1) {
-      fade = smooth(t / BURST);
+      const k = clamp(t / FORM);
+      fade = smooth(k);
+      spread = 1 - smooth(k);
+      const pull = 1 - Math.pow(1 - k, 2.2);
+      for (const f of flakes) {
+        if (f.tx === undefined) continue;
+        f.vx = f.vy = f.vz = 0;
+        const ease = Math.min(1, (0.9 + pull * 4.2) * dt);
+        f.x += (f.tx - f.x) * ease;
+        f.y += (f.ty - f.y) * ease;
+        f.z += (f.tz - f.z) * ease;
+        f.alpha = Math.max(0.05, clamp(f.alpha) * (1 - 0.55 * k));
+      }
       updateFlakes(dt);
-      if (t >= BURST) {
+      if (t >= FORM) {
         phase = 2;
         fade = 1;
+        spread = 0;
       }
       return fade;
     }
@@ -282,6 +311,7 @@ export function createSleighIntro(THREE, scene, options = {}) {
   return {
     update,
     get fade() { return fade; },
+    get spread() { return spread; },
     get done() { return phase === 2; },
   };
 }
