@@ -49,9 +49,9 @@ const ACCOUNTS = {
     ],
   },
   "99": { label: "亲爱的", photos: [] },
-  "1314": { label: "张", photos: [] },
-  "1314520": { label: "正", photos: [] },
-  "5201314": { label: "浩", photos: [] },
+
+
+
   "111": { label: "我", photos: [
       "photos/111/01.jpg",       "photos/111/02.jpg",       "photos/111/03.jpg",       "photos/111/04.jpg",       "photos/111/05.jpg",       "photos/111/06.jpg",       "photos/111/07.jpg",       "photos/111/08.jpg",       "photos/111/09.jpg",       "photos/111/10.jpg",       "photos/111/11.jpg",       "photos/111/12.jpg",       "photos/111/13.jpg",       "photos/111/14.jpg",       "photos/111/15.jpg",       "photos/111/16.jpg",
     ] },
