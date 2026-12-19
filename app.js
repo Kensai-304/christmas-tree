@@ -48,7 +48,8 @@ const ACCOUNTS = {
       "photos/520/01.jpg",       "photos/520/02.jpg",       "photos/520/03.jpg",       "photos/520/04.jpg",       "photos/520/05.jpg",       "photos/520/06.jpg",       "photos/520/07.jpg",       "photos/520/08.jpg",       "photos/520/09.jpg",       "photos/520/10.jpg",       "photos/520/11.jpg",       "photos/520/12.jpg",       "photos/520/13.jpg",       "photos/520/14.jpg",       "photos/520/15.jpg",
     ],
   },
-  "99": { label: "亲爱的", photos: [] },
+  "7.1": { label: "亲爱的", photos: [] },
+  "71": { label: "亲爱的", photos: [] },
 
 
 
